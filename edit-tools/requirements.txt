@@ -1,0 +1,6 @@
+# badix-edit core tools dependencies (Codespace-realistic).
+# Heavy-AI tools are NOT included: no torch/demucs/rembg/mediapipe/TTS.
+mcp<2
+numpy
+faster-whisper>=1.0
+opencv-contrib-python-headless

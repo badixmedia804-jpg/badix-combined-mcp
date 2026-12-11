@@ -1,0 +1,1 @@
+{"description":"One MCP connector combining FreeLLMAPI/GitHub MCP tools and badix-edit core video editing tools","engines":{"node":">=20"},"name":"badix-combined-mcp","private":true,"scripts":{"setup":"bash scripts/setup.sh","start":"node aggregator/server.mjs","test":"node test/smoke.mjs"},"type":"module","version":"1.0.0"}
