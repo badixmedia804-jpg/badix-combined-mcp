@@ -20,7 +20,7 @@ if [ ! -d freellmapi/.git ]; then
 else
   git -C freellmapi pull --ff-only || true
 fi
-(cd freellmapi && npm install --no-audit --no-fund && npm run build -w server)
+(cd freellmapi && npm install --no-audit --no-fund && npm run build -w server && npm run build -w client)
 
 echo "== badix-edit python venv =="
 if [ ! -x .venv-edit/bin/python ]; then

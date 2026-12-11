@@ -12,8 +12,7 @@ if [ ! -d freellmapi/server/dist ]; then
 fi
 
 echo "Starting FreeLLMAPI gateway on :3002 (internal)..."
-(cd freellmapi && PORT=3002 npm run start -w server > "$ROOT/freellmapi.log" 2>&1 &)
-echo $! > /dev/null
+(cd freellmapi && PORT=3002 nohup npm run start -w server > "$ROOT/freellmapi.log" 2>&1 & echo $! > "$ROOT/.gateway.pid")
 
 # Wait for the gateway to answer (any HTTP status means it is up).
 for i in $(seq 1 60); do
