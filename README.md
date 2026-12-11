@@ -10,17 +10,22 @@ server** mein jor deta hai, taake Claude ke **aik hi custom connector**
    `compression_stats`, `quota_outlook`, `web_search`.
    Ye tools asal FreeLLMAPI gateway ko forward hote hain — naam, behaviour
    aur auth (unified API key) bilkul waisay hi rehte hain.
-2. **badix-edit video editing tools (33 core)** — cut/join/convert,
+2. **badix-edit video editing tools (40 — saare)** — cut/join/convert,
    frame grab, contact sheet, motion verify, Urdu text overlay (ASS),
    captions (Whisper + burn), voice effect, music ducking, loudness,
    denoise, beat markers, transitions, filters, color grade, chroma key,
    mask, blend, speed, reverse, zoom/pan, blur-pad, stabilize,
    auto-reframe, long-to-shorts, object tracking, relight.
 
-**Shamil nahi (heavy AI, Codespace par realistic nahi — 7 tools):**
-`remove_background`, `isolate_vocals`, `clone_voice`, `generate_music`,
-`generate_sfx`, `lip_sync`, `portrait_effect`. Ye asal badix-edit-mcp
-repo/machine par chalte hain.
+**Heavy-AI tools bhi shamil hain (7):** `remove_background`,
+`isolate_vocals`, `clone_voice`, `generate_music`, `generate_sfx`,
+`lip_sync`, `portrait_effect`. Ye tools list mein hamesha nazar aate
+hain; chalane ke liye optional `bash scripts/setup-heavy.sh` chalana
+hoga (kai GB downloads, Codespace CPU par slow; `generate_sfx` shared
+CPU par mukammal nahi hua tha aur imandari se error deta hai;
+`lip_sync` ko `wav2lip_gan.pth` checkpoint bhi chahiye). Heavy install
+ke baghair ye tools saaf missing-dependencies error dete hain — core
+tools par koi asar nahi.
 
 ## Architecture
 
@@ -35,7 +40,7 @@ aggregator/server.mjs  (:3001, public port)
 
 Aggregator har request ko pehle gateway se authenticate karta hai, phir
 tool ke naam ke hisaab se forward karta hai. `tools/list` dono sets ko
-merge karke deta hai (13 + 33 = 46 tools).
+merge karke deta hai (13 + 40 = 53 tools).
 
 ## Codespace setup (step by step)
 
@@ -57,8 +62,8 @@ merge karke deta hai (13 + 33 = 46 tools).
 6. Claude.ai → Settings → Connectors → custom connector ka URL ye rakho:
    `https://<codespace-name>-3001.app.github.dev/mcp`
    Auth mein wahi unified key Bearer token ke tor par.
-7. Connector reconnect karo — tools list mein **46 tools** nazar aane
-   chahiyein (13 FreeLLMAPI + 33 editing).
+7. Connector reconnect karo — tools list mein **53 tools** nazar aane
+   chahiyein (13 FreeLLMAPI + 40 editing).
 
 > Note: Codespace so jata hai jab idle ho. Jagane ke baad sirf
 > `bash scripts/start.sh` dobara chalana hai (setup dobara nahi).
@@ -79,10 +84,10 @@ Env vars: `PORT` (default 3001), `FREELLMAPI_MCP_URL`
 
 One MCP endpoint combining the FreeLLMAPI gateway tools (13, forwarded
 unchanged with caller auth) and the badix-edit core video-editing tools
-(33, vendored Python FastMCP server over stdio). Built because Claude's
-Free plan allows a single custom connector. Heavy-AI editing tools are
-excluded honestly (listed above); they remain in the original
-badix-edit-mcp repo. Editing tools take server-side file paths and return
+(40, vendored Python FastMCP server over stdio). Built because Claude's
+Free plan allows a single custom connector. All 40 editing tools are exposed;
+the 7 heavy-AI ones need the optional scripts/setup-heavy.sh install
+(several GB, slow on Codespace CPU) and error clearly until then. Editing tools take server-side file paths and return
 real ffprobe/frame evidence.
 
 ## Files
@@ -92,4 +97,8 @@ real ffprobe/frame evidence.
   badixmedia804-jpg/badix-edit-mcp; keep in sync manually)
 - `edit-tools/requirements.txt` — core Python deps
 - `scripts/setup.sh`, `scripts/start.sh` — Codespace install + start
+- `scripts/setup-heavy.sh` — OPTIONAL heavy-AI deps (7 tools)
+- `edit-tools/ai/` — heavy-AI bridge scripts (XTTS/MusicGen/AudioGen/
+  Wav2Lip/MediaPipe); Wav2Lip source + checkpoint are fetched/placed
+  at setup time, not vendored
 - `test/smoke.mjs` — local smoke test (handshake, tools/list, sample calls)

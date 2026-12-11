@@ -39,10 +39,24 @@ page khol kar **Public** badge bhi confirm karein.
 3. Agar URL edit nahi hota: purana connector remove karke naya custom
    connector isi URL + key ke saath add karein (Free plan = 1 slot)
 4. Permission prompt aaye to "Always allow"
-5. Verify: Connected + tools list mein **46 tools**
-   (13 FreeLLMAPI + 33 editing; masalan `healthcheck` aur `probe_video`
+5. Verify: Connected + tools list mein **53 tools**
+   (13 FreeLLMAPI + 40 editing; masalan `healthcheck` aur `probe_video`
    dono nazar aayen). Ek editing tool test call bhi kar lein.
 
 ## 5. Roz ka istemal
 Codespace so jaye to: Codespace resume → `bash scripts/start.sh` →
 port 3001 Public confirm → connector reconnect. Setup dobara nahi.
+
+## 6. Heavy-AI tools (optional, user order 2026-12-11: saare 40 tools)
+Tools list mein ab **53 tools** hain (13 + 40). 7 heavy-AI tools
+(remove_background, isolate_vocals, clone_voice, generate_music,
+generate_sfx, lip_sync, portrait_effect) chalane ke liye Codespace mein:
+```bash
+bash scripts/setup-heavy.sh   # kai GB, 20-60+ minute lag sakte hain
+bash scripts/start.sh         # server restart
+```
+`lip_sync` ke liye `wav2lip_gan.pth` ko
+`edit-tools/ai/checkpoints/` mein rakhna hoga. Heavy install ke baghair
+ye 7 tools saaf error dete hain; baqi 46 tools normal chalte hain.
+Agar Codespace purane commit par chal raha hai to pehle `git pull`
+karke server restart karein, warna tools list 46 hi rahegi.

@@ -1,0 +1,10 @@
+# Heavy-AI deps for the in-process tools (remove_background, isolate_vocals).
+# Installed into .venv-edit by scripts/setup-heavy.sh ONLY (optional).
+# torch/torchaudio CPU wheels are installed separately by that script:
+#   pip install "torch>=2.5,<2.10" "torchaudio>=2.5,<2.10" \
+#       --index-url https://download.pytorch.org/whl/cpu
+# (range, not an exact pin: torch==2.5.1 has no wheels for newer
+#  Codespace Pythons — lesson learned 2026-12-10.)
+demucs
+rembg
+Pillow

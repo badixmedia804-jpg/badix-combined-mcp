@@ -4,3 +4,6 @@ freellmapi/
 *.log
 __pycache__/
 test/output/
+edit-tools/.venv-ai/
+edit-tools/ai/wav2lip-src/
+edit-tools/ai/checkpoints/*.pth

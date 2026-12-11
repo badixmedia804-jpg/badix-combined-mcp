@@ -1,0 +1,31 @@
+# Heavy-AI deps for the bridge tools (clone_voice, generate_music,
+# generate_sfx, lip_sync, portrait_effect) — isolated edit-tools/.venv-ai,
+# installed by scripts/setup-heavy.sh ONLY (optional).
+# Install order matters (version conflicts found the hard way, 2026-12-10):
+#   python3 -m venv edit-tools/.venv-ai
+#   edit-tools/.venv-ai/bin/pip install "torch>=2.5,<2.10" \
+#       "torchaudio>=2.5,<2.10" --index-url https://download.pytorch.org/whl/cpu
+#   edit-tools/.venv-ai/bin/pip install -r edit-tools/requirements-ai.txt
+#   edit-tools/.venv-ai/bin/pip install --no-deps audiocraft "xformers==0.0.28.post3"
+# (audiocraft's own pins av==11.0.0/torch==2.1.0 cannot install on this
+#  platform; --no-deps + the packages below is the working combination.
+#  transformers must be 4.57.x: 4.46 breaks XTTS, 5.x needs torch>=2.6.)
+transformers==4.57.3
+mediapipe
+coqui-tts
+six
+av
+flashy
+hydra-core
+hydra-colorlog
+omegaconf
+torchmetrics
+sentencepiece
+demucs
+julius
+einops
+spacy
+num2words
+librosa
+opencv-contrib-python-headless
+numpy

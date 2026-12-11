@@ -10,11 +10,12 @@
 //      provider_list, clear_cache, quota_outlook) — forwarded unchanged to
 //      the running FreeLLMAPI gateway (FREELLMAPI_MCP_URL), caller's auth
 //      header passed through, so names/behaviour/auth are exactly as before.
-//   2. badix-edit core editing tools — forwarded to the vendored Python
-//      FastMCP server (edit-tools/server.py) over stdio. Only the core
-//      allowlist below is exposed; heavy-AI tools (voice clone, MusicGen,
-//      AudioGen, Wav2Lip, Demucs, rembg, MediaPipe portrait) are excluded
-//      because they do not run realistically in a Codespace.
+//   2. badix-edit editing tools (ALL 40) — forwarded to the vendored
+//      Python FastMCP server (edit-tools/server.py) over stdio. The 7
+//      heavy-AI tools (voice clone, MusicGen, AudioGen, Wav2Lip, Demucs,
+//      rembg, MediaPipe portrait) are exposed too (user order
+//      2026-12-11); they need the optional scripts/setup-heavy.sh install
+//      and return a clear missing-dependencies error until then.
 //
 // Auth: every request must authenticate against the FreeLLMAPI gateway
 // (Bearer unified key / x-api-key), exactly like the gateway's own /mcp.
@@ -48,9 +49,9 @@ const EDIT_PYTHON = process.env.BADIX_EDIT_PYTHON
 const EDIT_TIMEOUT = Number(process.env.EDIT_CALL_TIMEOUT_MS || 3_600_000);
 const PROTOCOL_VERSION = '2025-06-18';
 
-// Core editing tools exposed through the combined connector (33).
-// Excluded heavy-AI tools (7): remove_background, isolate_vocals,
-// clone_voice, generate_music, generate_sfx, lip_sync, portrait_effect.
+// Editing tools exposed through the combined connector: ALL 40
+// (33 core + 7 heavy-AI). Heavy-AI tools need scripts/setup-heavy.sh;
+// without it they return an honest missing-dependencies error.
 const EDIT_TOOLS = new Set([
   'probe_video', 'extract_segment', 'join_videos', 'convert_format',
   'frame_grab', 'contact_sheet', 'verify_motion', 'render_final',
@@ -61,6 +62,9 @@ const EDIT_TOOLS = new Set([
   'apply_mask', 'blend_videos', 'change_speed', 'reverse_video',
   'zoom_pan', 'pad_blur_background', 'stabilize_video',
   'auto_reframe', 'long_to_shorts', 'track_object', 'relight_video',
+  // Heavy-AI tools (optional deps via scripts/setup-heavy.sh):
+  'remove_background', 'isolate_vocals', 'clone_voice', 'generate_music',
+  'generate_sfx', 'lip_sync', 'portrait_effect',
 ]);
 
 const rpcResult = (id, result) => ({ jsonrpc: '2.0', id, result });
@@ -105,7 +109,7 @@ class EditClient {
       this.notify('notifications/initialized', {});
       const listed = await this.request('tools/list', {}, 60_000);
       this.toolsCache = (listed.tools || []).filter(t => EDIT_TOOLS.has(t.name));
-      console.error(`[badix-edit] ready: ${this.toolsCache.length} core editing tools`);
+      console.error(`[badix-edit] ready: ${this.toolsCache.length} editing tools (40)`);
       return this.toolsCache;
     })();
     this.ready.catch(() => { this.ready = null; });
@@ -259,7 +263,7 @@ const server = http.createServer(async (req, res) => {
           serverInfo: { name: 'badix-combined-mcp', version: '1.0.0' },
           instructions:
             'Two capability sets in one connector. FreeLLMAPI/GitHub MCP tools: ask_freellmapi, healthcheck, list_models, provider_health, provider_list, usage_summary, routing_info, set_routing_strategy, cache_stats, clear_cache, compression_stats, quota_outlook, web_search. ' +
-            'badix-edit video editing tools: probe_video, extract_segment, join_videos, convert_format, frame_grab, contact_sheet, verify_motion, render_final, add_text_overlay, add_animated_text, transcribe_captions, burn_captions, voice_effect, duck_music, measure_loudness, normalize_loudness, denoise_audio, beat_markers, apply_transition, apply_filter_preset, color_grade, chroma_key, apply_mask, blend_videos, change_speed, reverse_video, zoom_pan, pad_blur_background, stabilize_video, auto_reframe, long_to_shorts, track_object, relight_video. ' +
+            'badix-edit video editing tools: probe_video, extract_segment, join_videos, convert_format, frame_grab, contact_sheet, verify_motion, render_final, add_text_overlay, add_animated_text, transcribe_captions, burn_captions, voice_effect, duck_music, measure_loudness, normalize_loudness, denoise_audio, beat_markers, apply_transition, apply_filter_preset, color_grade, chroma_key, apply_mask, blend_videos, change_speed, reverse_video, zoom_pan, pad_blur_background, stabilize_video, auto_reframe, long_to_shorts, track_object, relight_video, remove_background, isolate_vocals, clone_voice, generate_music, generate_sfx, lip_sync, portrait_effect (the last 7 are heavy-AI and need the optional setup-heavy install; they error clearly if deps are missing). ' +
             'Editing tools take file paths on this server and return real ffprobe/frame evidence; never claim a render succeeded without it.',
         }));
       case 'ping':

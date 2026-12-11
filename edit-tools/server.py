@@ -1260,8 +1260,15 @@ def remove_background(input_path: str, output_path: str, model: str = "u2net",
     frames processed and measured seconds/frame."""
     import time
     import numpy as np
-    from PIL import Image
-    from rembg import new_session, remove
+    try:
+        from PIL import Image
+        from rembg import new_session, remove
+    except ImportError as e:
+        raise RuntimeError(
+            f"remove_background needs heavy-AI dependencies ({e}). "
+            "Install them with: bash scripts/setup-heavy.sh "
+            "(installs torch/rembg into .venv-edit; several GB, slow on "
+            "Codespace CPU). Core tools work without it.") from e
     info = _probe(input_path)
     w, h = info["video"]["width"], info["video"]["height"]
     fps = info["video"]["fps"] or 25
@@ -1318,9 +1325,16 @@ def isolate_vocals(input_path: str, output_vocals: str,
     and measured runtime."""
     import time
     import numpy as np
-    import torch
-    from demucs.apply import apply_model
-    from demucs.pretrained import get_model
+    try:
+        import torch
+        from demucs.apply import apply_model
+        from demucs.pretrained import get_model
+    except ImportError as e:
+        raise RuntimeError(
+            f"isolate_vocals needs heavy-AI dependencies ({e}). "
+            "Install them with: bash scripts/setup-heavy.sh "
+            "(installs torch/demucs into .venv-edit; several GB, slow on "
+            "Codespace CPU). Core tools work without it.") from e
     t0 = time.time()
     demucs_model = get_model(model)
     demucs_model.cpu().eval()
@@ -1603,10 +1617,10 @@ _AI_PYTHON = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 def _ai_bridge(script, args, timeout=3600):
     if not os.path.exists(_AI_PYTHON):
         raise RuntimeError(
-            ".venv-ai not set up. Create it: python3 -m venv .venv-ai && "
-            ".venv-ai/bin/pip install torch==2.5.1 torchaudio==2.5.1 "
-            "--index-url https://download.pytorch.org/whl/cpu && "
-            ".venv-ai/bin/pip install transformers mediapipe coqui-tts")
+            "heavy-AI dependencies not installed (edit-tools/.venv-ai "
+            "missing). Install them with: bash scripts/setup-heavy.sh "
+            "(several GB of torch/TTS/mediapipe + model downloads; slow "
+            "on Codespace CPU). Core tools work without it.")
     p = subprocess.run([_AI_PYTHON, os.path.join(_AI_DIR, script)] + args,
                        capture_output=True, text=True, timeout=timeout)
     last = ""
@@ -1688,7 +1702,10 @@ def portrait_effect(input_path: str, output_path: str,
     w, h = info["video"]["width"], info["video"]["height"]
     fps = info["video"]["fps"] or 25
     if not os.path.exists(_AI_PYTHON):
-        raise RuntimeError(".venv-ai not set up (see clone_voice docstring)")
+        raise RuntimeError(
+            "portrait_effect needs heavy-AI dependencies "
+            "(edit-tools/.venv-ai missing). Install them with: "
+            "bash scripts/setup-heavy.sh. Core tools work without it.")
     tmp = tempfile.mktemp(suffix=".mp4", prefix="badix-portrait-")
     t0 = time.time()
     dec = _frame_pipe_in(input_path, w, h)

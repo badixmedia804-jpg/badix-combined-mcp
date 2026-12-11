@@ -1,5 +1,7 @@
 # badix-edit core tools dependencies (Codespace-realistic).
-# Heavy-AI tools are NOT included: no torch/demucs/rembg/mediapipe/TTS.
+# Heavy-AI deps are optional: scripts/setup-heavy.sh (requirements-heavy.txt
+# + requirements-ai.txt). All 40 tools are exposed either way; heavy ones
+# error clearly until that install has run.
 mcp<2
 numpy
 faster-whisper>=1.0
