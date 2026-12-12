@@ -17,6 +17,21 @@ server** mein jor deta hai, taake Claude ke **aik hi custom connector**
    mask, blend, speed, reverse, zoom/pan, blur-pad, stabilize,
    auto-reframe, long-to-shorts, object tracking, relight.
 
+3. **Blender 3D tools (25)** — `blender_status`, `blender_new_scene`,
+   `blender_scene_info`, `blender_object_info`, `blender_add_object`,
+   `blender_add_house`, `blender_add_text`, `blender_transform_object`,
+   `blender_delete_object`, `blender_duplicate_object`,
+   `blender_set_material`, `blender_add_light`, `blender_set_camera`,
+   `blender_set_world`, `blender_set_render_settings`,
+   `blender_render_image`, `blender_look`, `blender_render_animation`,
+   `blender_animate_object`, `blender_execute_code`, `blender_save_copy`,
+   `blender_export_model`, `blender_import_model`, `blender_search_assets`,
+   `blender_import_hdri`. Headless Blender (`--background --python`),
+   state `.blend` files mein. Claude directory ka Blender connector
+   desktop-only hai, is liye ye tools yahin hain (user order 2026-12-12).
+   Install: `bash scripts/setup-blender.sh` (Blender 4.2 LTS + libEGL);
+   libEGL na ho to render khud Cycles CPU par fallback kar jata hai.
+
 **Heavy-AI tools bhi shamil hain (7):** `remove_background`,
 `isolate_vocals`, `clone_voice`, `generate_music`, `generate_sfx`,
 `lip_sync`, `portrait_effect`. Ye tools list mein hamesha nazar aate
@@ -35,12 +50,13 @@ Claude.ai custom connector
         ▼
 aggregator/server.mjs  (:3001, public port)
         ├── native tools ──► FreeLLMAPI gateway (:3002, internal)
-        └── editing tools ─► edit-tools/server.py (Python FastMCP, stdio)
+        ├── editing tools ─► edit-tools/server.py (Python FastMCP, stdio)
+        └── Blender tools ─► blender-tools/server.py (headless Blender)
 ```
 
 Aggregator har request ko pehle gateway se authenticate karta hai, phir
 tool ke naam ke hisaab se forward karta hai. `tools/list` dono sets ko
-merge karke deta hai (13 + 40 = 53 tools).
+merge karke deta hai (13 + 40 + 25 = 78 tools).
 
 ## Codespace setup (step by step)
 
@@ -62,8 +78,8 @@ merge karke deta hai (13 + 40 = 53 tools).
 6. Claude.ai → Settings → Connectors → custom connector ka URL ye rakho:
    `https://<codespace-name>-3001.app.github.dev/mcp`
    Auth mein wahi unified key Bearer token ke tor par.
-7. Connector reconnect karo — tools list mein **53 tools** nazar aane
-   chahiyein (13 FreeLLMAPI + 40 editing).
+7. Connector reconnect karo — tools list mein **78 tools** nazar aane
+   chahiyein (13 FreeLLMAPI + 40 editing + 25 Blender).
 
 > Note: Codespace so jata hai jab idle ho. Jagane ke baad sirf
 > `bash scripts/start.sh` dobara chalana hai (setup dobara nahi).
@@ -83,8 +99,11 @@ Env vars: `PORT` (default 3001), `FREELLMAPI_MCP_URL`
 ## English summary
 
 One MCP endpoint combining the FreeLLMAPI gateway tools (13, forwarded
-unchanged with caller auth) and the badix-edit core video-editing tools
-(40, vendored Python FastMCP server over stdio). Built because Claude's
+unchanged with caller auth), the badix-edit core video-editing tools
+(40, vendored Python FastMCP server over stdio) and 25 headless Blender
+3D tools (scene/objects/materials/camera/lights/render/animation/
+execute-code/export/import, .blend-file state; install Blender with
+scripts/setup-blender.sh) — 78 tools total. Built because Claude's
 Free plan allows a single custom connector. All 40 editing tools are exposed;
 the 7 heavy-AI ones need the optional scripts/setup-heavy.sh install
 (several GB, slow on Codespace CPU) and error clearly until then. Editing tools take server-side file paths and return
@@ -96,7 +115,9 @@ real ffprobe/frame evidence.
 - `edit-tools/server.py` — vendored badix-edit server (source:
   badixmedia804-jpg/badix-edit-mcp; keep in sync manually)
 - `edit-tools/requirements.txt` — core Python deps
+- `blender-tools/server.py` — headless Blender 3D tools (25)
 - `scripts/setup.sh`, `scripts/start.sh` — Codespace install + start
+- `scripts/setup-blender.sh` — Blender 4.2 LTS + libEGL install
 - `scripts/setup-heavy.sh` — OPTIONAL heavy-AI deps (7 tools)
 - `edit-tools/ai/` — heavy-AI bridge scripts (XTTS/MusicGen/AudioGen/
   Wav2Lip/MediaPipe); Wav2Lip source + checkpoint are fetched/placed
