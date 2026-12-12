@@ -16,6 +16,12 @@
 //      rembg, MediaPipe portrait) are exposed too (user order
 //      2026-12-11); they need the optional scripts/setup-heavy.sh install
 //      and return a clear missing-dependencies error until then.
+//   3. Blender 3D tools (25, user order 2026-12-12) — headless Blender
+//      via blender-tools/server.py over stdio. Claude's directory
+//      Blender connector is desktop-only, so these tools live here
+//      instead: scene/object/material/camera/light/render/animation/
+//      execute-code/export/import, state in .blend files. Needs Blender
+//      installed (scripts/setup-blender.sh); honest error until then.
 //
 // Auth: every request must authenticate against the FreeLLMAPI gateway
 // (Bearer unified key / x-api-key), exactly like the gateway's own /mcp.
@@ -47,6 +53,8 @@ const EDIT_PYTHON = process.env.BADIX_EDIT_PYTHON
     ? path.join(ROOT, '.venv-edit', 'bin', 'python')
     : 'python3');
 const EDIT_TIMEOUT = Number(process.env.EDIT_CALL_TIMEOUT_MS || 3_600_000);
+const BLENDER_SERVER = process.env.BADIX_BLENDER_SERVER
+  || path.join(ROOT, 'blender-tools', 'server.py');
 const PROTOCOL_VERSION = '2025-06-18';
 
 // Editing tools exposed through the combined connector: ALL 40
@@ -67,13 +75,29 @@ const EDIT_TOOLS = new Set([
   'generate_sfx', 'lip_sync', 'portrait_effect',
 ]);
 
+// Blender 3D tools (25) — headless, .blend-file state.
+const BLENDER_TOOLS = new Set([
+  'blender_status', 'blender_new_scene', 'blender_scene_info',
+  'blender_object_info', 'blender_add_object', 'blender_add_house',
+  'blender_add_text', 'blender_transform_object', 'blender_delete_object',
+  'blender_duplicate_object', 'blender_set_material', 'blender_add_light',
+  'blender_set_camera', 'blender_set_world', 'blender_set_render_settings',
+  'blender_render_image', 'blender_look', 'blender_render_animation',
+  'blender_animate_object', 'blender_execute_code', 'blender_save_copy',
+  'blender_export_model', 'blender_import_model', 'blender_search_assets',
+  'blender_import_hdri',
+]);
+
 const rpcResult = (id, result) => ({ jsonrpc: '2.0', id, result });
 const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 
 // ── badix-edit subprocess (stdio JSON-RPC client) ────────────────────────
 
-class EditClient {
-  constructor() {
+class StdioClient {
+  constructor(label, serverPath, toolSet) {
+    this.label = label;
+    this.serverPath = serverPath;
+    this.toolSet = toolSet;
     this.proc = null;
     this.buf = '';
     this.nextId = 1;
@@ -85,17 +109,17 @@ class EditClient {
   start() {
     if (this.ready) return this.ready;
     this.ready = (async () => {
-      const proc = spawn(EDIT_PYTHON, [EDIT_SERVER], {
+      const proc = spawn(EDIT_PYTHON, [this.serverPath], {
         stdio: ['pipe', 'pipe', 'pipe'],
         env: { ...process.env, BADIX_EDIT_TRANSPORT: 'stdio' },
       });
       this.proc = proc;
-      proc.stderr.on('data', d => process.stderr.write(`[badix-edit] ${d}`));
+      proc.stderr.on('data', d => process.stderr.write(`[${this.label}] ${d}`));
       proc.stdout.setEncoding('utf8');
       proc.stdout.on('data', chunk => this.onData(chunk));
       proc.on('exit', (code) => {
-        console.error(`[badix-edit] subprocess exited (${code}); will restart on next call`);
-        for (const [, p] of this.pending) p.reject(new Error('badix-edit subprocess exited'));
+        console.error(`[${this.label}] subprocess exited (${code}); will restart on next call`);
+        for (const [, p] of this.pending) p.reject(new Error(`${this.label} subprocess exited`));
         this.pending.clear();
         this.proc = null;
         this.ready = null;
@@ -108,8 +132,8 @@ class EditClient {
       }, 60_000);
       this.notify('notifications/initialized', {});
       const listed = await this.request('tools/list', {}, 60_000);
-      this.toolsCache = (listed.tools || []).filter(t => EDIT_TOOLS.has(t.name));
-      console.error(`[badix-edit] ready: ${this.toolsCache.length} editing tools (40)`);
+      this.toolsCache = (listed.tools || []).filter(t => this.toolSet.has(t.name));
+      console.error(`[${this.label}] ready: ${this.toolsCache.length} tools`);
       return this.toolsCache;
     })();
     this.ready.catch(() => { this.ready = null; });
@@ -128,7 +152,7 @@ class EditClient {
       if (msg.id !== undefined && this.pending.has(msg.id)) {
         const p = this.pending.get(msg.id);
         this.pending.delete(msg.id);
-        if (msg.error) p.reject(new Error(msg.error.message || 'badix-edit error'));
+        if (msg.error) p.reject(new Error(msg.error.message || `${this.label} error`));
         else p.resolve(msg.result);
       }
     }
@@ -136,11 +160,11 @@ class EditClient {
 
   request(method, params, timeoutMs) {
     return new Promise((resolve, reject) => {
-      if (!this.proc) return reject(new Error('badix-edit subprocess not running'));
+      if (!this.proc) return reject(new Error(`${this.label} subprocess not running`));
       const id = this.nextId++;
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`badix-edit ${method} timed out after ${timeoutMs}ms`));
+        reject(new Error(`${this.label} ${method} timed out after ${timeoutMs}ms`));
       }, timeoutMs);
       this.pending.set(id, {
         resolve: v => { clearTimeout(timer); resolve(v); },
@@ -164,7 +188,8 @@ class EditClient {
   }
 }
 
-const edit = new EditClient();
+const edit = new StdioClient('badix-edit', EDIT_SERVER, EDIT_TOOLS);
+const blender = new StdioClient('badix-blender', BLENDER_SERVER, BLENDER_TOOLS);
 
 // ── Gateway forwarding + auth ────────────────────────────────────────────
 
@@ -264,32 +289,46 @@ const server = http.createServer(async (req, res) => {
           instructions:
             'Two capability sets in one connector. FreeLLMAPI/GitHub MCP tools: ask_freellmapi, healthcheck, list_models, provider_health, provider_list, usage_summary, routing_info, set_routing_strategy, cache_stats, clear_cache, compression_stats, quota_outlook, web_search. ' +
             'badix-edit video editing tools: probe_video, extract_segment, join_videos, convert_format, frame_grab, contact_sheet, verify_motion, render_final, add_text_overlay, add_animated_text, transcribe_captions, burn_captions, voice_effect, duck_music, measure_loudness, normalize_loudness, denoise_audio, beat_markers, apply_transition, apply_filter_preset, color_grade, chroma_key, apply_mask, blend_videos, change_speed, reverse_video, zoom_pan, pad_blur_background, stabilize_video, auto_reframe, long_to_shorts, track_object, relight_video, remove_background, isolate_vocals, clone_voice, generate_music, generate_sfx, lip_sync, portrait_effect (the last 7 are heavy-AI and need the optional setup-heavy install; they error clearly if deps are missing). ' +
-            'Editing tools take file paths on this server and return real ffprobe/frame evidence; never claim a render succeeded without it.',
+            'Editing tools take file paths on this server and return real ffprobe/frame evidence; never claim a render succeeded without it. ' +
+            'Blender 3D tools (25, headless): blender_status, blender_new_scene, blender_scene_info, blender_object_info, blender_add_object, blender_add_house, blender_add_text, blender_transform_object, blender_delete_object, blender_duplicate_object, blender_set_material, blender_add_light, blender_set_camera, blender_set_world, blender_set_render_settings, blender_render_image, blender_look, blender_render_animation, blender_animate_object, blender_execute_code, blender_save_copy, blender_export_model, blender_import_model, blender_search_assets, blender_import_hdri. ' +
+            'Blender state lives in .blend files: blender_new_scene first, then pass scene_path to every other tool; blender_execute_code gives full bpy access for anything the named tools do not cover; blender_look renders a preview to verify visually.',
         }));
       case 'ping':
         return send(res, 200, rpcResult(id, {}));
       case 'tools/list': {
         let nativeTools = auth.tools;
         if (!nativeTools) {
-          const { status, json } = await gatewayRpc(req, {
-            jsonrpc: '2.0', id: 'list', method: 'tools/list', params: {},
-          });
-          nativeTools = status === 200 ? (json?.result?.tools || []) : [];
+          try {
+            const { status, json } = await gatewayRpc(req, {
+              jsonrpc: '2.0', id: 'list', method: 'tools/list', params: {},
+            });
+            nativeTools = status === 200 ? (json?.result?.tools || []) : [];
+          } catch (err) {
+            console.error('[gateway] list failed:', err.message);
+            nativeTools = [];
+          }
         }
         let editTools = [];
         try { editTools = await edit.listTools(); }
         catch (err) { console.error('[badix-edit] list failed:', err.message); }
-        return send(res, 200, rpcResult(id, { tools: [...nativeTools, ...editTools] }));
+        let blenderTools = [];
+        try { blenderTools = await blender.listTools(); }
+        catch (err) { console.error('[badix-blender] list failed:', err.message); }
+        return send(res, 200, rpcResult(id,
+          { tools: [...nativeTools, ...editTools, ...blenderTools] }));
       }
       case 'tools/call': {
         const name = msg.params?.name;
-        if (typeof name === 'string' && EDIT_TOOLS.has(name)) {
+        const local = typeof name === 'string' && EDIT_TOOLS.has(name) ? edit
+          : typeof name === 'string' && BLENDER_TOOLS.has(name) ? blender
+          : null;
+        if (local) {
           try {
-            const result = await edit.callTool(name, msg.params?.arguments ?? {});
+            const result = await local.callTool(name, msg.params?.arguments ?? {});
             return send(res, 200, rpcResult(id, result));
           } catch (err) {
             return send(res, 200, rpcResult(id, {
-              content: [{ type: 'text', text: `badix-edit tool failed: ${err.message}` }],
+              content: [{ type: 'text', text: `${local.label} tool failed: ${err.message}` }],
               isError: true,
             }));
           }
@@ -313,6 +352,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.error(`badix-combined-mcp listening on :${PORT}/mcp`);
   console.error(`  gateway: ${GATEWAY}`);
   console.error(`  edit server: ${EDIT_PYTHON} ${EDIT_SERVER}`);
-  // Warm the editing subprocess so the first tools/list is fast.
+  // Warm the subprocesses so the first tools/list is fast.
   edit.listTools().catch(err => console.error('[badix-edit] warm-up failed:', err.message));
+  blender.listTools().catch(err => console.error('[badix-blender] warm-up failed:', err.message));
 });
