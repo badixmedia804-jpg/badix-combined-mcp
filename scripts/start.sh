@@ -26,5 +26,10 @@ echo "Starting badix-combined-mcp aggregator on :3001 (public port)..."
 echo "Claude connector URL: https://<codespace-name>-3001.app.github.dev/mcp"
 echo "Auth: FreeLLMAPI unified API key as Bearer token (dashboard -> Keys;"
 echo "      also enable MCP there: Keys -> Agent compatibility)."
+# Blender tools: use ~/blender if setup-blender.sh installed it there.
+if [ -z "${BLENDER_BIN:-}" ] && [ -x "$HOME/blender/blender" ]; then
+  export BLENDER_BIN="$HOME/blender/blender"
+fi
+
 PORT=3001 FREELLMAPI_MCP_URL=http://127.0.0.1:3002/mcp \
   node aggregator/server.mjs

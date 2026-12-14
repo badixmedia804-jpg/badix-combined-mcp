@@ -1,0 +1,7 @@
+# badix-skills (HyperFrames / Soundbox / Earshot apne version) deps.
+# Ye edit-tools/requirements.txt mein pehle se shamil hain (mcp,
+# faster-whisper, numpy) — sirf Pillow extra hai (HyperFrames renderer).
+mcp<2
+pillow
+numpy
+faster-whisper>=1.0

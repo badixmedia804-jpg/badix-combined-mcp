@@ -6,3 +6,4 @@ mcp<2
 numpy
 faster-whisper>=1.0
 opencv-contrib-python-headless
+Pillow
